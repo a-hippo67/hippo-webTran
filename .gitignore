@@ -1,0 +1,16 @@
+# 运行数据（每台设备/每个局域网环境独立）
+data/
+dist/data/
+
+# 构建中间产物
+build/
+android/build/
+__pycache__/
+*.pyc
+
+# 下载的构建工具（jar 可从 Maven 镜像重新获取）
+android/tools/*.jar
+
+# 打包产物走 GitHub Release，不进 git
+dist/*.exe
+dist/*.apk
