@@ -26,10 +26,22 @@ echo "[2/7] javac"
 find "$SRC/java" -name "*.java" > "$B/sources.txt"
 javac -source 11 -target 11 -classpath "$PLAT" -d "$B/classes" @"$B/sources.txt" \
   -encoding UTF-8 -Xlint:-options 2>&1 | grep -v "bootstrap" || true
+# 硬校验：每个 .java 必须有对应 .class，否则中止（曾因编译失败却继续打包，出了缺类的 APK）
+for j in $(cat "$B/sources.txt"); do
+  cn=$(basename "$j" .java)
+  [ -f "$B/classes/com/hippo/webtran/$cn.class" ] || { echo "FATAL: 缺少 $cn.class，编译失败"; exit 1; }
+done
+echo "javac 类校验通过: $(find "$B/classes" -name '*.class' | wc -l) 个 class"
 
 echo "[3/7] d8 出 dex"
 cd "$B"
 "$BT/d8.bat" --release --lib "$PLAT" --output "$B" $(find classes -name "*.class") 2>&1 | grep -v "^$" || true
+[ -f "$B/classes.dex" ] || { echo "FATAL: d8 未产出 classes.dex"; exit 1; }
+# 硬校验：dex 必须含全部主类
+for cn in MainActivity ChatActivity ReceiverServer Store Net NsdRegister; do
+  strings "$B/classes.dex" | grep -q "Lcom/hippo/webtran/$cn;" || { echo "FATAL: dex 缺少 $cn"; exit 1; }
+done
+echo "dex 类校验通过"
 ls -la classes.dex
 
 echo "[4/7] 拼 base.apk + classes.dex"

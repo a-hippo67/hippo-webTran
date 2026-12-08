@@ -8,6 +8,7 @@
     <application
         android:label="hippo-webTran"
         android:allowBackup="true"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

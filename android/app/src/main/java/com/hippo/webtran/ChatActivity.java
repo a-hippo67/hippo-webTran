@@ -194,12 +194,12 @@ public class ChatActivity extends Activity {
     }
 
     private void render() {
-        list.removeAllViews();
-        List<Store.Msg> msgs = store.messages(peerIp);
+        List<Store.Msg> msgs = store.messages(peer);
         StringBuilder s = new StringBuilder();
         for (Store.Msg m : msgs) s.append(m.id).append(':').append(m.status).append('|');
-        if (s.toString().equals(sig)) return;
+        if (s.toString().equals(sig)) return;   // 无变化不碰列表（否则 1.2s 轮询会清空且不重建）
         sig = s.toString();
+        list.removeAllViews();
         for (Store.Msg m : msgs) list.addView(bubble(m));
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }

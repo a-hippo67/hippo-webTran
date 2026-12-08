@@ -5,9 +5,8 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -42,17 +41,26 @@ public class ReceiverServer {
         try (Socket sock = s) {
             sock.setSoTimeout(15000);
             InputStream in = sock.getInputStream();
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            StringBuilder head = new StringBuilder();
-            int cl = 0;
-            String line;
-            while ((line = r.readLine()) != null && !line.isEmpty()) {
-                head.append(line).append('\n');
-                if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
-                    cl = Integer.parseInt(line.substring(15).trim());
+            // 关键：header 必须按字节读到 \r\n\r\n，绝不能用 BufferedReader。
+            // BufferedReader 会预读把 body 吞进内部缓冲，导致后面 in.read(body) 读不到 → body 全 0。
+            ByteArrayOutputStream hb = new ByteArrayOutputStream();
+            int c;
+            while ((c = in.read()) != -1) {
+                hb.write(c);
+                if (hb.size() >= 4) {
+                    byte[] a = hb.toByteArray();
+                    int L = a.length;
+                    if (a[L-4] == '\r' && a[L-3] == '\n' && a[L-2] == '\r' && a[L-1] == '\n') break;
                 }
             }
-            String[] req = head.toString().split(" ");
+            String head = new String(hb.toByteArray(), StandardCharsets.ISO_8859_1);
+            int cl = 0;
+            for (String line : head.split("\r\n")) {
+                if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+                    cl = Integer.parseInt(line.substring("content-length:".length()).trim());
+                }
+            }
+            String[] req = head.split(" ");
             String method = req.length > 0 ? req[0] : "";
             String path = req.length > 1 ? req[1] : "";
             byte[] body = new byte[Math.max(0, cl)];
@@ -79,10 +87,10 @@ public class ReceiverServer {
                 JSONObject j = new JSONObject(new String(body, StandardCharsets.UTF_8));
                 String gid = Net.myIp + "-" + java.util.UUID.randomUUID().toString().substring(0, 6);
                 java.util.List<String> members = new java.util.ArrayList<>();
-                JSONArray in = j.optJSONArray("members");
-                if (in != null) {
-                    for (int i = 0; i < in.length(); i++) {
-                        String ip = in.optString(i, "");
+                JSONArray membersArr = j.optJSONArray("members");
+                if (membersArr != null) {
+                    for (int i = 0; i < membersArr.length(); i++) {
+                        String ip = membersArr.optString(i, "");
                         if (!ip.isEmpty() && !ip.equals(Net.myIp) && !members.contains(ip)) members.add(ip);
                     }
                 }

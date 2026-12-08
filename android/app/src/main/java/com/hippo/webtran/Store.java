@@ -52,7 +52,13 @@ public class Store extends SQLiteOpenHelper {
         onCreate(db);
     }
 
-    public static Store get(Context c) { return new Store(c); }
+    /** 每 net_id 一个实例：SQLiteOpenHelper 重复 new 会反复开库 */
+    private static Store instance;
+
+    public static synchronized Store get(Context c) {
+        if (instance == null) instance = new Store(c.getApplicationContext());
+        return instance;
+    }
 
     public long insert(String peer, String dir, String fromIp, String fromName,
                        String type, String text, String filename, String fileId,

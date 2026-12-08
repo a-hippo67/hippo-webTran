@@ -1,4 +1,12 @@
-# hippo-webTran v2
+# hippo-webTran
+
+> **v1.0（当前主线）在 [`webTran10/`](webTran10/)：** 一台电脑当基站（服务器 + 持续 mDNS 广播），其余设备只连基站、不自己起服务。基站开网页客户端给 MacOS / Linux / iOS，管理页 `/admin` 查连接者局域网 IP。Windows 用 PySide6 GUI，Android 用原生客户端。协议：`join → POST send/send_file → GET poll → POST ack`，6s 未确认显示 `!`。详见 [webTran10/README.md](webTran10/README.md)。
+>
+> 下方内容为 **v2 / v0.x P2P 版本**（已归档，仍可用）。
+
+---
+
+# hippo-webTran v2（P2P 归档）
 
 局域网即时通信，默认端口 **1246**。设备身份 = **局域网环境 + 内网 IP**：
 `uid = <net_id>/<IP>`，net_id = 公网出口 IP（拿不到则回退内网子网前缀，缓存于 `data/netid.txt`）。

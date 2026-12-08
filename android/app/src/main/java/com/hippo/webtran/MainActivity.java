@@ -35,6 +35,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // 黑匣子：任何未捕获异常把栈写进外部私有目录 + 公开 Downloads（无需 adb）
+        final java.io.File log = new java.io.File(getExternalFilesDir(null), "crash.txt");
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new CrashLog(this, log, prev));
+
         ListView list = new ListView(this);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, shown);
         list.setAdapter(adapter);
@@ -55,6 +61,45 @@ public class MainActivity extends Activity {
 
         nsd = (NsdManager) getSystemService(NSD_SERVICE);
         disco = new DiscoListener(this);
+    }
+
+    /** 黑匣子实现：追加写 crash.txt，再通过 MediaStore 复制一份到公开 Download */
+    private static class CrashLog implements Thread.UncaughtExceptionHandler {
+        private final android.content.Context ctx;
+        private final java.io.File log;
+        private final Thread.UncaughtExceptionHandler prev;
+        CrashLog(android.content.Context c, java.io.File f, Thread.UncaughtExceptionHandler p) {
+            ctx = c; log = f; prev = p;
+        }
+        @Override public void uncaughtException(Thread t, Throwable e) {
+            String trace = new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(new java.util.Date()) + " thread=" + t.getName()
+                    + " ver=" + android.os.Build.VERSION.SDK_INT + "\n"
+                    + android.util.Log.getStackTraceString(e) + "\n\n";
+            try (java.io.FileWriter w = new java.io.FileWriter(log, true)) {
+                w.write(trace);
+            } catch (Exception ignored) { }
+            // Android 10+ 免权限写公开 Download，用户在文件管理器直接可见
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                try {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    String fn = "webtran_crash_" + System.currentTimeMillis() + ".txt";
+                    cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fn);
+                    cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                            android.os.Environment.DIRECTORY_DOWNLOADS);
+                    android.net.Uri uri = ctx.getContentResolver().insert(
+                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri != null) {
+                        try (java.io.OutputStream os =
+                                     ctx.getContentResolver().openOutputStream(uri)) {
+                            if (os != null) os.write(trace.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                    }
+                } catch (Exception ignored) { }
+            }
+            if (prev != null) prev.uncaughtException(t, e);
+        }
     }
 
     private void uiAccept() {
@@ -191,6 +236,12 @@ public class MainActivity extends Activity {
         @Override public void onResolveFailed(NsdServiceInfo s, int c) { }
         @Override
         public void onServiceResolved(NsdServiceInfo s) {
+            java.net.InetAddress h = s.getHost();
+            if (h == null) { host.uiAccept(); return; }
+            String ip = h.getHostAddress();
+            byte[] nm = s.getAttributes() != null ? s.getAttributes().get("name") : null;
+            String name = nm != null ? new String(nm) : s.getServiceName();
+            NsdRegister.devices.put(ip, new NsdRegister.Device(name, ip, s.getPort()));
             host.uiAccept();
         }
     }

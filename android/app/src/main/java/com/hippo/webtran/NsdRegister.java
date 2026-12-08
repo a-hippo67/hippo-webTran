@@ -32,8 +32,6 @@ public class NsdRegister {
             si.setAttribute("name", Net.myName);
         } catch (Exception ignored) { }
         nsd.registerService(si, NsdManager.PROTOCOL_DNS_SD, new RegCb());
-
-        nsd.discoverServices("_hippowebtran._tcp.", NsdManager.PROTOCOL_DNS_SD, new DiscoCb(nsd));
     }
 
     static class RegCb implements NsdManager.RegistrationListener {
@@ -41,33 +39,5 @@ public class NsdRegister {
         @Override public void onRegistrationFailed(NsdServiceInfo i, int c) { }
         @Override public void onServiceUnregistered(NsdServiceInfo i) { }
         @Override public void onUnregistrationFailed(NsdServiceInfo i, int c) { }
-    }
-
-    static class DiscoCb implements NsdManager.DiscoveryListener {
-        private final NsdManager nsd;
-        DiscoCb(NsdManager n) { nsd = n; }
-
-        @Override public void onStartDiscoveryFailed(String t, int c) { }
-        @Override public void onStopDiscoveryFailed(String t, int c) { }
-        @Override public void onDiscoveryStarted(String t) { }
-        @Override public void onDiscoveryStopped(String t) { }
-        @Override public void onServiceLost(NsdServiceInfo info) { }
-
-        @Override
-        public void onServiceFound(NsdServiceInfo info) {
-            nsd.resolveService(info, new ResolveCb());
-        }
-    }
-
-    static class ResolveCb implements NsdManager.ResolveListener {
-        @Override public void onResolveFailed(NsdServiceInfo i, int c) { }
-        @Override
-        public void onServiceResolved(NsdServiceInfo i) {
-            String ip = i.getHost() != null ? i.getHost().getHostAddress() : null;
-            String name = i.getServiceName();
-            String txt = i.getAttributes() != null && i.getAttributes().get("name") != null
-                    ? new String(i.getAttributes().get("name")) : name;
-            if (ip != null) devices.put(ip, new Device(txt, ip, i.getPort()));
-        }
     }
 }

@@ -30,14 +30,23 @@ public class Net {
     public static void init(Context ctx) {
         myIp = lanIp();
         myName = Build.MODEL + myIp.substring(myIp.lastIndexOf('.') + 1);
-        netId = computeNetId(ctx);
+        netId = cachedNetId(ctx);
+        // 公网出口 IP 只能后台查：主线程做网络会抛 NetworkOnMainThreadException
+        new Thread(() -> { computeNetId(ctx); }, "webtran-netid").start();
     }
 
-    /** 公网出口 IP 区分不同局域网环境，失败回退子网前缀；结果缓存 */
-    private static String computeNetId(Context ctx) {
+    /** 立即可用的 net_id（缓存优先，回退子网）；后台线程会再查公网 IP 刷新 */
+    private static String cachedNetId(Context ctx) {
         android.content.SharedPreferences sp = ctx.getSharedPreferences("webtran", Context.MODE_PRIVATE);
         String cached = sp.getString("net_id", "");
         if (!cached.isEmpty()) return cached;
+        return myIp.substring(0, Math.max(0, myIp.lastIndexOf('.')))
+                .replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    /** 后台线程：查公网出口 IP 区分不同局域网环境；失败回退子网并缓存 */
+    private static void computeNetId(Context ctx) {
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("webtran", Context.MODE_PRIVATE);
         String pub = "";
         try {
             HttpURLConnection c = (HttpURLConnection) new URL("https://api.ipify.org").openConnection();
@@ -49,7 +58,7 @@ public class Net {
         String subnet = myIp.substring(0, Math.max(0, myIp.lastIndexOf('.')));
         String id = (pub.isEmpty() ? subnet : pub).replaceAll("[^A-Za-z0-9._-]", "_");
         sp.edit().putString("net_id", id).apply();
-        return id;
+        netId = id;
     }
 
     static String lanIp() {
