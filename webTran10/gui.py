@@ -126,7 +126,11 @@ class Bubble(QWidget):
             else:
                 tb.setPlainText(row["text"])
             tb.setStyleSheet("background:transparent;border:none;")
-            tb.setFixedWidth(min(320, max(60, tb.document().idealWidth() + 20)))
+            # idealWidth() 在未布局时算出来极小（曾导致一行只放 4 个字），
+            # 改为按最长文本的像素宽估算，下限 240 / 上限 420
+            lines = (row["text"] or "").splitlines() or [""]
+            wpx = max(tb.fontMetrics().horizontalAdvance(x) for x in lines) + 40
+            tb.setFixedWidth(max(240, min(420, wpx)))
             il.addWidget(tb)
         st_lab = {"pending": "…", "failed": "!"}.get(row["status"], "")
         if row["dir"] == "out" and st_lab:
